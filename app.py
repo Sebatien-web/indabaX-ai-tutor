@@ -323,7 +323,7 @@ with st.sidebar:
 
     model_name = st.text_input(
         t["model"],
-        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
     )
 
     if api_key and genai is not None:
@@ -547,3 +547,4 @@ st.caption(
     "The role selector is a UI demonstration only; "
     "it is not authentication or authorization."
 )
+
