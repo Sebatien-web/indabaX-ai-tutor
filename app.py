@@ -170,10 +170,12 @@ def get_secret(name):
 
 
 def read_pdfs(files):
-    """Extract selectable text from uploaded PDF pages."""
+    """Extract selectable text from bundled and user-uploaded PDF pages."""
     pages = []
-    for uploaded_file in files or []:
-        reader = PdfReader(uploaded_file)
+    for pdf_source in files or []:
+        # UploadedFile has .name; bundled PDFs are filesystem paths.
+        filename = getattr(pdf_source, "name", os.path.basename(str(pdf_source)))
+        reader = PdfReader(pdf_source)
         for page_number, page in enumerate(reader.pages, start=1):
             try:
                 page_text = re.sub(r"\s+", " ", page.extract_text() or "").strip()
@@ -181,13 +183,11 @@ def read_pdfs(files):
                 page_text = ""
             if page_text:
                 pages.append({
-                    "file": uploaded_file.name,
+                    "file": filename,
                     "page": page_number,
                     "text": page_text,
                 })
     return pages
-
-
 def make_chunks(pages, size=1100, overlap=150):
     """Split page text into overlapping searchable passages."""
     chunks = []
@@ -369,21 +369,41 @@ uploads = st.file_uploader(
     t["upload"],
     type=["pdf"],
     accept_multiple_files=True,
+    help="The official S1 Mathematics Student's Book is loaded automatically. You may add other PDFs here.",
 )
+
+# Automatically load the REB S1 manual bundled in the GitHub repository.
+# Evaluators can still upload additional PDFs; all documents are searchable together.
+DEFAULT_MANUAL_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "assets",
+    "S1 Math SB F 2026-2027.pdf",
+)
+pdf_sources = []
+default_manual_available = os.path.isfile(DEFAULT_MANUAL_PATH)
+if default_manual_available:
+    pdf_sources.append(DEFAULT_MANUAL_PATH)
+if uploads:
+    pdf_sources.extend(uploads)
 
 pages = []
 pdf_read_error = None
 
-if uploads:
+if pdf_sources:
     try:
-        pages = read_pdfs(uploads)
+        pages = read_pdfs(pdf_sources)
     except Exception as error:
         pdf_read_error = str(error)
 
 chunks = make_chunks(pages)
 
+if default_manual_available:
+    st.caption("📘 Default learning material loaded automatically: Mathematics — S1 (REB, 2026). You can still upload additional PDFs above.")
+else:
+    st.warning("The bundled S1 manual was not found. Add assets/S1 Math SB F 2026-2027.pdf to the GitHub repository.")
+
 metric_a, metric_b, metric_c = st.columns(3)
-metric_a.metric("PDF files", len(uploads or []))
+metric_a.metric("PDF files", len(pdf_sources))
 metric_b.metric("Readable pages", len(pages))
 metric_c.metric("Searchable chunks", len(chunks))
 
